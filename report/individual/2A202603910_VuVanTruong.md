@@ -223,7 +223,7 @@ Dùng Claude Code (Anthropic) để:
 
 - đọc đề và viết code `solution.py` (TODO 1–10 và 3 bonus);
 - chạy các thí nghiệm theo đúng trình tự predict → run;
-- viết bản nháp báo cáo này;
+- viết báo cáo này (mình đã đọc lại toàn bộ và đối chiếu với kết quả trước khi nộp);
 - giải thích cho mình các thuật ngữ của bài, gồm:
   - hệ 1 / hệ 2, meta-action;
   - K mẫu và độ bất đồng `vote_uncertainty`, cổng τ, AUROC;
