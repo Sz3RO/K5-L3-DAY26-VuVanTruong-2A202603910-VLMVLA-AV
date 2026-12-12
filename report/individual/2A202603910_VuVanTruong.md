@@ -90,7 +90,7 @@ Seed tuning, τ = ∞ (cổng τ tắt). Mỗi ô: tới đích / va chạm (tr�
   - ở 1 s, 0,84 khi bật so với 0,34 khi tắt (tuning), và 0,84 so với 0,29 (eval);
   - ở 2 s, 0,965 khi bật so với 0,30 (tuning) và 0,16 (eval).
 - Thời gian tới đích trung bình của các lượt tới đích: ở 1 s, 56,9 s khi bật so với 49,9 s khi tắt (tuning), và 57,0 s so với 49,3 s (eval); ở 2 s, 56,8 s so với 49,3 s (tuning), và 56,9 s so với 49,5 s (eval).
-- Hai lượt timeout (eval, 1 s, cổng bật; seed 27854387 và 1604167472) dừng ở khoảng 70 % quãng đường. Mình chạy lại seed 27854387 bằng một script riêng gọi `run_episode` (thí nghiệm thêm, không commit). Kết quả: 10 s cuối xe đứng yên (tốc độ trung bình 0,03 m/s), sau một xe đứng yên cách khoảng 11,5 m trong cùng làn, và người lái cầm 173/200 bước cuối. Mình suy ra người lái expert không tìm được khe đổi làn nên chờ sau xe đứng yên tới hết giờ; điểm này chưa kiểm từng khung.
+- Hai lượt timeout (eval, 1 s, cổng bật; seed 27854387 và 1604167472) dừng ở khoảng 70 % quãng đường. Mình chạy lại seed 27854387 bằng một script riêng (thí nghiệm thêm, không commit), từ `src/av/`: `ep = make_episode(27854387, latency=1.0); out = run_episode(ep, 0.4, check=guard)`, rồi đếm `out["authority"][-200:].count("human")` và lấy tốc độ ở cột 3 của `np.asarray(ep.env.trajectory())` trong 200 bước cuối. Kết quả: 10 s cuối xe đứng yên (tốc độ trung bình 0,03 m/s), sau một xe đứng yên cách khoảng 11,5 m trong cùng làn, và người lái cầm 173/200 bước cuối. Mình suy ra người lái expert không tìm được khe đổi làn nên chờ sau xe đứng yên tới hết giờ; điểm này chưa kiểm từng khung.
 
 **Cơ chế.**
 
@@ -117,7 +117,7 @@ Seed eval, τ = 0,4, guard mặc định. Takeover ép 2 s.
 
 - Lúc bận: `resume` có nhiều takeover/lần hơn (10,40 so với 7,80) và nhiều reject sau hand-back hơn (6,00 so với 2,60). Nó cũng có 1/5 va chạm (seed 1604167472), còn `replan` 0/5.
 - Lúc vắng: `resume` có 12,40 takeover/lần và 7,60 reject sau hand-back, so với 8,00 và 2,20 của `replan`. Cả hai tới đích 5/5.
-- `replan` gần như không khác đối chứng không ép: 7,80 takeover/lần, 2,80 reject sau hand-back. Nghĩa là một lần ép 2 s không để lại hậu quả nếu trao quyền bằng `replan`.
+- So với đối chứng không ép + `replan` (7,80 takeover/lần, 2,80 reject sau hand-back, `takeover_frac` 0,394), `replan` sau lần ép 2 s cho số gần bằng: lúc bận 7,80 takeover/lần, 2,60 reject, `takeover_frac` 0,395; lúc vắng 8,00 takeover/lần, 2,20 reject, nhưng `takeover_frac` cao hơn một chút (0,417). Vậy với `replan`, lần ép 2 s chỉ làm tăng nhẹ phần thời gian người lái, chủ yếu lúc vắng.
 - Trên tuning, chiều so sánh giống vậy: lúc bận, takeover/lần 13,40 (`resume`) so với 7,00 (`replan`); `resume` có 1/5 timeout cả lúc bận lẫn lúc vắng.
 
 **Cơ chế: vì sao `resume` gây takeover lặp.**
@@ -144,7 +144,7 @@ Seed eval, τ = 0,4, guard mặc định. Takeover ép 2 s.
   - dùng `segment_id` để cắt từng đoạn thành một episode;
   - dùng `authority` để gán trọng số khác nhau cho khung người lái và khung policy.
 - Rủi ro:
-  - Khung takeover không phải "phản ứng với lỗi". Trong lượt này có một takeover ép 2 s, và nhiều takeover khác do `stale` hay do một đề xuất bị chặn mà vẫn có thể đúng.
+  - Khung takeover không phải "phản ứng với lỗi". Trong lượt này có 6 takeover: 1 lần ép 2 s và 5 lần do guard từ chối (`no_lane` 2, `lane_occupied` 2, `ttc` 1, `contract` 1; không lần nào do `stale`). Lần ép không phản ứng với lỗi nào, và một số đề xuất bị guard chặn có thể vẫn đúng (suy luận, chưa kiểm từng khung).
   - Mỗi đoạn kéo dài ít nhất `HOLD_S` = 2 s, nên phần lớn khung trong đoạn là người lái chạy bình thường sau khi đã hết nguy hiểm.
   - Học từ các khung này sẽ dạy policy bắt chước cả phần lái thường và lẫn lộn nguyên nhân của takeover.
   - Thêm nữa, "người lái" là expert script với ACC và luật khoảng trống, nên dữ liệu chỉ dạy lại đúng luật đó.
@@ -158,11 +158,11 @@ Bốn phần là mô phỏng, mỗi phần kèm một hệ quả cho kết luậ
    - Hệ quả: AUROC 0,90 / 0,30 ở mục 1 là tính chất của mô hình lỗi này, không phải của một VLM thật. Một VLM thật có thể sai "tự tin" nhiều hơn hoặc ít hơn, và độ bất đồng K mẫu của nó có thể tương quan khác với lỗi. Khi đó τ = 0,4 không còn là lựa chọn tốt.
 2. **Người lái (expert script).**
    - Người lái cầm lái ngay ở bước takeover, không có trễ phản xạ, không mất tập trung, và luôn thấy cùng danh sách xe với guard.
-   - Hệ quả: va chạm 0/5 của mọi cấu hình có guard là cận dưới lạc quan, vì người thật cần khoảng 1–2 s để nắm lại tay lái.
-   - Takeover/lần 7–18 mỗi lượt sẽ là quá tải với người thật. Ngược lại, expert có thể kẹt sau xe đứng yên tới timeout (mục 2), điều một người thật có thể xử lý khác.
+   - Hệ quả: va chạm 0/5 của các guard kiểm làn ở TN A (tuning, mọi τ) và TN B (tuning, τ = ∞) là cận dưới lạc quan, vì người thật cần thời gian để nắm lại tay lái (giả định khoảng 1–2 s, mình không đo trong lab). Ngay cả với expert phản xạ tức thì, vẫn có cấu hình có guard bị va chạm: guard `contract` 2/5 (TN B, tuning), cổng tuổi tắt 1/5 ở 1 s và 3/5 ở 2 s (TN C, tuning), bận + `resume` 1/5 (TN E, eval).
+   - Takeover/lần từ 7,20 (TN A, tuning, τ = 0,4) tới 17,80 (TN C, eval, độ trễ 1 s, cổng bật) sẽ là quá tải với người thật. Ngược lại, expert có thể kẹt sau xe đứng yên tới timeout (mục 2), điều một người thật có thể xử lý khác.
 3. **Cảm biến và giao thông kịch bản.**
    - Cảm biến là danh sách vật thể AV-SIM có nhiễu và rớt 3 %, không phải camera hay LiDAR. Xe khác chạy theo kịch bản và không nhường hay phản ứng với xe mình.
-   - Hệ quả: `lane_occupied` và `ttc` dự đoán bằng vận tốc không đổi trong 0–3 s, nên khớp tốt với giao thông kịch bản. Giao thông thật có xe phanh hay chen, làm dự đoán sai thường hơn, nên guard `lane` có thể bỏ sót nhiều hơn 4,80 đề xuất lỗi đã chạy/lần.
+   - Hệ quả: `lane_occupied` và `ttc` dự đoán bằng vận tốc không đổi trong 0–3 s, nên khớp tốt với giao thông kịch bản. Giao thông thật có xe phanh hay chen, làm dự đoán sai thường hơn, nên guard `lane` có thể bỏ sót nhiều hơn 4,80 đề xuất lỗi đã chạy/lần (TN B, tuning, τ = ∞).
    - Mỗi tập chỉ có 5 seed của một đường duy nhất. Vì thế các khác biệt 1/5 (ví dụ va chạm của bận + `resume`) chưa đủ để kết luận chắc chắn.
 4. **Độ trễ đặt sẵn.**
    - Độ trễ hệ 2 là một hằng số (0,25–2 s), không dao động và không đo trên phần cứng.
