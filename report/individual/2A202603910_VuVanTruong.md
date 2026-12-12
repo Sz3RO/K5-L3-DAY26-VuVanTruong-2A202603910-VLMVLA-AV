@@ -223,6 +223,19 @@ Dùng Claude Code (Anthropic) để:
 
 - đọc đề và viết code `solution.py` (TODO 1–10 và 3 bonus);
 - chạy các thí nghiệm theo đúng trình tự predict → run;
-- viết bản nháp báo cáo này.
+- viết bản nháp báo cáo này;
+- giải thích cho mình các thuật ngữ của bài, gồm:
+  - hệ 1 / hệ 2, meta-action;
+  - K mẫu và độ bất đồng `vote_uncertainty`, cổng τ, AUROC;
+  - guard, hợp đồng dữ liệu, TTC, quan sát cũ (`stale`);
+  - takeover, hand-back `resume` / `replan`;
+  - nhãn quyền điều khiển và dữ liệu kiểu LeRobot, jerk;
+- giải thích ý tưởng và mục tiêu của bài toán: xây bộ giám sát an toàn quanh một policy kiểu VLA có thể sai mà vẫn tự tin, thay vì huấn luyện VLA;
+- giải thích cách làm và logic của từng phần:
+  - thứ tự các bước trong vòng kín `run_episode`;
+  - vì sao phải kiểm lại kế hoạch mỗi bước;
+  - vì sao cổng τ bắt được lỗi `unsure` mà không bắt được lỗi `confident`;
+  - vì sao `resume` gây takeover lặp;
+  - vì sao chọn cấu hình trên seed tuning rồi báo số trên seed eval.
 
 Các con số lấy từ `results.json` và `results/*.csv`. Mình đã đọc lại code và các cơ chế giải thích ở trên để trả lời được câu hỏi của coach.
